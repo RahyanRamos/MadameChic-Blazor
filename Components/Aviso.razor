@@ -1,0 +1,11 @@
+<div class="alert alert-@Tipo" role="@(Tipo is "danger" or "warning" ? "alert" : "status")">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter]
+    public string Tipo { get; set; } = "secondary";
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

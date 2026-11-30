@@ -1,7 +1,44 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject ILogger<Home> Logger
 
-<h1>Hello, world!</h1>
+<PageTitle>Início | Madame Chic</PageTitle>
 
-Welcome to your new app.
+<CabecalhoPagina Titulo="Madame Chic" Descricao="Sistema de gestão de uma loja de roupas." />
+
+<section class="card card-body shadow-sm painel-compacto" aria-labelledby="resumo-produtos">
+    <h2 id="resumo-produtos" class="h5">Catálogo de produtos</h2>
+    @if (totalProdutos is int total)
+    {
+        <p class="mb-3"><strong class="fs-2 me-1">@total</strong> @(total == 1 ? "produto cadastrado" : "produtos cadastrados")</p>
+    }
+    else if (falhaAoConsultar)
+    {
+        <Aviso Tipo="warning">A contagem de produtos está indisponível.</Aviso>
+    }
+    else
+    {
+        <p class="text-body-secondary" role="status">Carregando o total de produtos…</p>
+    }
+    <div><a class="btn btn-primary" href="produtos">Gerenciar produtos</a></div>
+</section>
+
+@code {
+    private int? totalProdutos;
+    private bool falhaAoConsultar;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            totalProdutos = await db.Produtos.CountAsync();
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao contar os produtos.");
+            falhaAoConsultar = true;
+        }
+    }
+}

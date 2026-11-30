@@ -1,0 +1,147 @@
+@page "/produtos/{Id:int}"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<DetalhesProduto> Logger
+
+<PageTitle>Detalhes do produto | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="@(produto?.Nome ?? "Detalhes do produto")">
+    <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
+</CabecalhoPagina>
+
+@if (erro is not null)
+{
+    <Aviso Tipo="danger">@erro</Aviso>
+}
+else if (Acao == "cadastrado")
+{
+    <Aviso Tipo="success">Produto cadastrado.</Aviso>
+}
+else if (Acao == "atualizado")
+{
+    <Aviso Tipo="success">Produto atualizado.</Aviso>
+}
+
+@if (carregando)
+{
+    <p class="text-body-secondary" role="status">Carregando produto…</p>
+}
+else if (produto is not null)
+{
+    <div class="card card-body shadow-sm painel-compacto">
+        <dl class="row mb-3">
+            <dt class="col-sm-5">Código</dt>
+            <dd class="col-sm-7">@produto.Id</dd>
+            <dt class="col-sm-5">Preço</dt>
+            <dd class="col-sm-7">@produto.Preco.ToString("C")</dd>
+            <dt class="col-sm-5">Quantidade em estoque</dt>
+            <dd class="col-sm-7">@produto.Quantidade</dd>
+        </dl>
+
+        @if (confirmarExclusao)
+        {
+            <Aviso Tipo="warning">Excluir <strong>@produto.Nome</strong> do catálogo?</Aviso>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-danger" disabled="@excluindo" @onclick="ExcluirAsync">
+                    @(excluindo ? "Excluindo…" : "Confirmar exclusão")
+                </button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@excluindo"
+                        @onclick="() => confirmarExclusao = false">Cancelar</button>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="@($"produtos/{produto.Id}/editar")">Editar produto</a>
+                <button type="button" class="btn btn-outline-danger"
+                        @onclick="() => confirmarExclusao = true">Excluir produto</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Acao { get; set; }
+
+    private Produto? produto;
+    private string? erro;
+    private bool carregando;
+    private bool confirmarExclusao;
+    private bool excluindo;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        produto = null;
+        erro = null;
+        confirmarExclusao = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrado = await db.Produtos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+
+            if (id == Id)
+            {
+                produto = encontrado;
+                if (produto is null)
+                {
+                    Navegacao.NotFound();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar o produto {ProdutoId}.", id);
+            if (id == Id)
+            {
+                erro = "Não foi possível carregar os detalhes do produto.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                carregando = false;
+            }
+        }
+    }
+
+    private async Task ExcluirAsync()
+    {
+        if (produto is not { } selecionado || !confirmarExclusao || excluindo)
+        {
+            return;
+        }
+
+        excluindo = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            db.Produtos.Remove(selecionado);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo("produtos?excluido=true");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "O produto foi alterado ou excluído. Volte à listagem para conferir o registro atual.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao excluir o produto {ProdutoId}.", selecionado.Id);
+            erro = "Não foi possível excluir o produto. Tente novamente.";
+        }
+        finally
+        {
+            excluindo = false;
+            confirmarExclusao = false;
+        }
+    }
+}

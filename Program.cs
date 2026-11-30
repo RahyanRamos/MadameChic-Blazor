@@ -1,4 +1,9 @@
+using DotNetEnv;
+using DotNetEnv.Configuration;
 using MadameChic_Blazor.Components;
+using MadameChic_Blazor.Data;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace MadameChic_Blazor
 {
@@ -7,6 +12,21 @@ namespace MadameChic_Blazor
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            var arquivoEnv = Path.Combine(builder.Environment.ContentRootPath, ".env");
+            if (File.Exists(arquivoEnv))
+            {
+                builder.Configuration.AddDotNetEnv(arquivoEnv, LoadOptions.NoEnvVars());
+                builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
+            }
+
+            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+            CultureInfo.DefaultThreadCurrentCulture = cultura;
+            CultureInfo.DefaultThreadCurrentUICulture = cultura;
+
+            var conexao = builder.Configuration.GetConnectionString("MadameChic")
+                ?? throw new InvalidOperationException("Configure a conexão MadameChic.");
+            builder.Services.AddDbContextFactory<LojaDbContext>(options => options.UseMySQL(conexao));
 
             // Add services to the container.
             builder.Services.AddRazorComponents()

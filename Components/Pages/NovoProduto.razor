@@ -1,0 +1,51 @@
+@page "/produtos/novo"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<NovoProduto> Logger
+
+<PageTitle>Novo produto | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="Novo produto">
+    <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
+</CabecalhoPagina>
+
+@if (falhaAoSalvar)
+{
+    <Aviso Tipo="danger">Não foi possível cadastrar o produto. Tente novamente.</Aviso>
+}
+
+<ProdutoFormulario Produto="novo" AoSalvar="CadastrarAsync" TextoBotao="Cadastrar produto" Ocupado="salvando" />
+
+@code {
+    private readonly Produto novo = new();
+    private bool salvando;
+    private bool falhaAoSalvar;
+
+    private async Task CadastrarAsync(Produto produto)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        falhaAoSalvar = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            db.Produtos.Add(produto);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"produtos/{produto.Id}?acao=cadastrado");
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao cadastrar produto.");
+            falhaAoSalvar = true;
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

@@ -1,7 +1,3 @@
--- Madame Chic, MySQL 8.0
--- Selecione um schema vazio chamado madamechic antes de executar o arquivo.
--- Preserve o histórico de migrations do EF Core para as próximas atualizações.
-
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;

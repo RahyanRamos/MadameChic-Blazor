@@ -3,13 +3,31 @@ html, body {
 }
 
 a, .btn-link {
-    color: #006bb7;
+    color: #702e62;
 }
 
 .btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    --bs-btn-bg: #702e62;
+    --bs-btn-border-color: #702e62;
+    --bs-btn-hover-bg: #57244c;
+    --bs-btn-hover-border-color: #57244c;
+    --bs-btn-active-bg: #45203d;
+    --bs-btn-active-border-color: #45203d;
+    --bs-btn-disabled-bg: #702e62;
+    --bs-btn-disabled-border-color: #702e62;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: #702e62;
+    --bs-btn-border-color: #702e62;
+    --bs-btn-hover-bg: #702e62;
+    --bs-btn-hover-border-color: #702e62;
+    --bs-btn-active-bg: #57244c;
+    --bs-btn-active-border-color: #57244c;
+}
+
+.painel-compacto {
+    max-width: 40rem;
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
@@ -17,7 +35,8 @@ a, .btn-link {
 }
 
 .content {
-    padding-top: 1.1rem;
+    max-width: 75rem;
+    margin-inline: auto;
 }
 
 h1:focus {

@@ -6,3 +6,6 @@
 # Artefatos de compilação do .NET
 [Bb]in/
 [Oo]bj/
+
+# Configuração local com credenciais
+/.env

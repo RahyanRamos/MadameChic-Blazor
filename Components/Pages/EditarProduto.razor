@@ -1,0 +1,113 @@
+@page "/produtos/{Id:int}/editar"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<EditarProduto> Logger
+
+<PageTitle>Editar produto | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="Editar produto">
+    <a class="btn btn-outline-secondary" href="@($"produtos/{Id}")">Voltar aos detalhes</a>
+</CabecalhoPagina>
+
+@if (erro is not null)
+{
+    <Aviso Tipo="danger">@erro</Aviso>
+}
+
+@if (carregando)
+{
+    <p class="text-body-secondary" role="status">Carregando produto…</p>
+}
+else if (produto is not null)
+{
+    <ProdutoFormulario Produto="produto" AoSalvar="SalvarAsync" Ocupado="salvando" />
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Produto? produto;
+    private string? erro;
+    private bool carregando;
+    private bool salvando;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        produto = null;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrado = await db.Produtos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+
+            if (id == Id)
+            {
+                produto = encontrado;
+                if (produto is null)
+                {
+                    Navegacao.NotFound();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar o produto {ProdutoId} para edição.", id);
+            if (id == Id)
+            {
+                erro = "Não foi possível carregar o produto para edição.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                carregando = false;
+            }
+        }
+    }
+
+    private async Task SalvarAsync(Produto alterado)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var atualizado = new Produto
+            {
+                Id = alterado.Id,
+                Nome = alterado.Nome,
+                Preco = alterado.Preco,
+                Quantidade = alterado.Quantidade
+            };
+
+            var entrada = db.Produtos.Update(atualizado);
+            entrada.Property(item => item.Versao).OriginalValue = alterado.Versao;
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"produtos/{atualizado.Id}?acao=atualizado");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "O produto foi alterado ou excluído enquanto você editava. Volte aos detalhes para conferir o registro atual.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao salvar o produto {ProdutoId}.", alterado.Id);
+            erro = "Não foi possível salvar o produto. Tente novamente.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

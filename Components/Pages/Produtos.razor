@@ -1,0 +1,91 @@
+@page "/produtos"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject ILogger<Produtos> Logger
+
+<PageTitle>Produtos | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="Produtos" Descricao="Consulte os preços e as quantidades em estoque.">
+    <a class="btn btn-primary" href="produtos/novo">Novo produto</a>
+</CabecalhoPagina>
+
+@if (Excluido == "true")
+{
+    <Aviso Tipo="success">Produto excluído.</Aviso>
+}
+
+@if (falhaAoConsultar)
+{
+    <Aviso Tipo="danger">Não foi possível consultar os produtos. Tente novamente.</Aviso>
+    <button class="btn btn-outline-primary" @onclick="CarregarAsync">Tentar novamente</button>
+}
+else if (produtos is null)
+{
+    <p class="text-body-secondary" role="status">Carregando produtos…</p>
+}
+else if (produtos.Count == 0)
+{
+    <Aviso>Nenhum produto cadastrado.</Aviso>
+}
+else
+{
+    <div class="card shadow-sm overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Produtos cadastrados</caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Produto</th>
+                        <th scope="col" class="text-end">Preço</th>
+                        <th scope="col" class="text-end">Estoque</th>
+                        <th scope="col" class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var produto in produtos)
+                    {
+                        <tr @key="produto.Id">
+                            <th scope="row">@produto.Nome</th>
+                            <td class="text-end text-nowrap">@produto.Preco.ToString("C")</td>
+                            <td class="text-end">@produto.Quantidade</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" href="@($"produtos/{produto.Id}")"
+                                   aria-label="@($"Ver detalhes de {produto.Nome}")">Detalhes</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="@($"produtos/{produto.Id}/editar")"
+                                   aria-label="@($"Editar {produto.Nome}")">Editar</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Excluido { get; set; }
+
+    private List<Produto>? produtos;
+    private bool falhaAoConsultar;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        falhaAoConsultar = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            produtos = await db.Produtos.AsNoTracking()
+                .OrderBy(produto => produto.Nome)
+                .ThenBy(produto => produto.Id)
+                .ToListAsync();
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao consultar os produtos.");
+            falhaAoConsultar = true;
+        }
+    }
+}
