@@ -5,23 +5,25 @@
 
 <PageTitle>Editar produto | Madame Chic</PageTitle>
 
-<CabecalhoPagina Titulo="Editar produto">
-    <a class="btn btn-outline-secondary" href="@($"produtos/{Id}")">Voltar aos detalhes</a>
-</CabecalhoPagina>
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Editar produto">
+        <a class="btn btn-outline-secondary" href="@($"produtos/{Id}")">Voltar aos detalhes</a>
+    </CabecalhoPagina>
 
-@if (erro is not null)
-{
-    <Aviso Tipo="danger">@erro</Aviso>
-}
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
 
-@if (carregando)
-{
-    <p class="text-body-secondary" role="status">Carregando produto…</p>
-}
-else if (produto is not null)
-{
-    <ProdutoFormulario Produto="produto" AoSalvar="SalvarAsync" Ocupado="salvando" />
-}
+    @if (carregando)
+    {
+        <p class="text-body-secondary" role="status">Carregando produto…</p>
+    }
+    else if (produto is not null)
+    {
+        <ProdutoFormulario Produto="produto" AoSalvar="SalvarAsync" Ocupado="salvando" />
+    }
+</div>
 
 @code {
     [Parameter]

@@ -1,22 +1,21 @@
-<EditForm Model="Produto" OnValidSubmit="EnviarAsync" FormName="produto" class="card card-body shadow-sm painel-compacto" novalidate>
+<EditForm Model="Produto" OnValidSubmit="EnviarAsync" FormName="produto" class="card card-body shadow-sm p-3 p-sm-4" novalidate>
     <DataAnnotationsValidator />
 
     <fieldset disabled="@Ocupado">
-        <div class="mb-3">
-            <label for="produto-nome" class="form-label">Nome</label>
-            <InputText id="produto-nome" class="form-control" maxlength="120"
-                       @bind-Value:get="Produto.Nome" @bind-Value:set="DefinirNome" />
-            <ValidationMessage For="@(() => Produto.Nome)" />
-        </div>
-
-        <div class="row">
-            <div class="col-sm-6 mb-3">
+        <div class="row g-3">
+            <div class="col-12">
+                <label for="produto-nome" class="form-label">Nome</label>
+                <InputText id="produto-nome" class="form-control" maxlength="120"
+                           @bind-Value:get="Produto.Nome" @bind-Value:set="DefinirNome" />
+                <ValidationMessage For="@(() => Produto.Nome)" />
+            </div>
+            <div class="col-md-6">
                 <label for="produto-preco" class="form-label">Preço (R$)</label>
                 <InputNumber id="produto-preco" class="form-control" @bind-Value="Produto.Preco"
                              step="0.01" ParsingErrorMessage="Informe um preço válido." />
                 <ValidationMessage For="@(() => Produto.Preco)" />
             </div>
-            <div class="col-sm-6 mb-3">
+            <div class="col-md-6">
                 <label for="produto-quantidade" class="form-label">Quantidade em estoque</label>
                 <InputNumber id="produto-quantidade" class="form-control" @bind-Value="Produto.Quantidade"
                              step="1" ParsingErrorMessage="Informe uma quantidade inteira." />
@@ -24,7 +23,9 @@
             </div>
         </div>
 
-        <button class="btn btn-primary" type="submit">@(Ocupado ? "Salvando…" : TextoBotao)</button>
+        <div class="d-grid d-sm-flex justify-content-sm-end mt-4">
+            <button class="btn btn-primary" type="submit">@(Ocupado ? "Salvando…" : TextoBotao)</button>
+        </div>
     </fieldset>
 </EditForm>
 

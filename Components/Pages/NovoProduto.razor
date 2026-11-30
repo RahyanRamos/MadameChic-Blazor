@@ -5,16 +5,18 @@
 
 <PageTitle>Novo produto | Madame Chic</PageTitle>
 
-<CabecalhoPagina Titulo="Novo produto">
-    <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
-</CabecalhoPagina>
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Novo produto">
+        <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
+    </CabecalhoPagina>
 
-@if (falhaAoSalvar)
-{
-    <Aviso Tipo="danger">Não foi possível cadastrar o produto. Tente novamente.</Aviso>
-}
+    @if (falhaAoSalvar)
+    {
+        <Aviso Tipo="danger">Não foi possível cadastrar o produto. Tente novamente.</Aviso>
+    }
 
-<ProdutoFormulario Produto="novo" AoSalvar="CadastrarAsync" TextoBotao="Cadastrar produto" Ocupado="salvando" />
+    <ProdutoFormulario Produto="novo" AoSalvar="CadastrarAsync" TextoBotao="Cadastrar produto" Ocupado="salvando" />
+</div>
 
 @code {
     private readonly Produto novo = new();

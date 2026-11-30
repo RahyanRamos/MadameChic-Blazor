@@ -5,60 +5,70 @@
 
 <PageTitle>Detalhes do produto | Madame Chic</PageTitle>
 
-<CabecalhoPagina Titulo="@(produto?.Nome ?? "Detalhes do produto")">
-    <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
-</CabecalhoPagina>
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="@(produto?.Nome ?? "Detalhes do produto")">
+        <a class="btn btn-outline-secondary" href="produtos">Voltar aos produtos</a>
+    </CabecalhoPagina>
 
-@if (erro is not null)
-{
-    <Aviso Tipo="danger">@erro</Aviso>
-}
-else if (Acao == "cadastrado")
-{
-    <Aviso Tipo="success">Produto cadastrado.</Aviso>
-}
-else if (Acao == "atualizado")
-{
-    <Aviso Tipo="success">Produto atualizado.</Aviso>
-}
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
+    else if (Acao == "cadastrado")
+    {
+        <Aviso Tipo="success">Produto cadastrado.</Aviso>
+    }
+    else if (Acao == "atualizado")
+    {
+        <Aviso Tipo="success">Produto atualizado.</Aviso>
+    }
 
-@if (carregando)
-{
-    <p class="text-body-secondary" role="status">Carregando produto…</p>
-}
-else if (produto is not null)
-{
-    <div class="card card-body shadow-sm painel-compacto">
-        <dl class="row mb-3">
-            <dt class="col-sm-5">Código</dt>
-            <dd class="col-sm-7">@produto.Id</dd>
-            <dt class="col-sm-5">Preço</dt>
-            <dd class="col-sm-7">@produto.Preco.ToString("C")</dd>
-            <dt class="col-sm-5">Quantidade em estoque</dt>
-            <dd class="col-sm-7">@produto.Quantidade</dd>
-        </dl>
+    @if (carregando)
+    {
+        <p class="text-body-secondary" role="status">Carregando produto…</p>
+    }
+    else if (produto is not null)
+    {
+        <div class="card card-body shadow-sm p-3 p-sm-4">
+            <dl class="row row-cols-1 row-cols-lg-3 g-3 mb-4">
+                <div class="col">
+                    <dt class="small text-body-secondary">Código</dt>
+                    <dd class="fs-5 mb-0">@produto.Id</dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Preço</dt>
+                    <dd class="fs-5 mb-0">@produto.Preco.ToString("C")</dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Quantidade em estoque</dt>
+                    <dd class="fs-5 mb-0">@produto.Quantidade</dd>
+                </div>
+            </dl>
 
-        @if (confirmarExclusao)
-        {
-            <Aviso Tipo="warning">Excluir <strong>@produto.Nome</strong> do catálogo?</Aviso>
-            <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-danger" disabled="@excluindo" @onclick="ExcluirAsync">
-                    @(excluindo ? "Excluindo…" : "Confirmar exclusão")
-                </button>
-                <button type="button" class="btn btn-outline-secondary" disabled="@excluindo"
-                        @onclick="() => confirmarExclusao = false">Cancelar</button>
+            @if (confirmarExclusao)
+            {
+                <Aviso Tipo="warning">Excluir <strong>@produto.Nome</strong> do catálogo?</Aviso>
+            }
+
+            <div class="d-grid d-sm-flex flex-wrap justify-content-sm-end gap-2">
+                @if (confirmarExclusao)
+                {
+                    <button type="button" class="btn btn-danger" disabled="@excluindo" @onclick="ExcluirAsync">
+                        @(excluindo ? "Excluindo…" : "Confirmar exclusão")
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@excluindo"
+                            @onclick="() => confirmarExclusao = false">Cancelar</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary" href="@($"produtos/{produto.Id}/editar")">Editar produto</a>
+                    <button type="button" class="btn btn-outline-danger"
+                            @onclick="() => confirmarExclusao = true">Excluir produto</button>
+                }
             </div>
-        }
-        else
-        {
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary" href="@($"produtos/{produto.Id}/editar")">Editar produto</a>
-                <button type="button" class="btn btn-outline-danger"
-                        @onclick="() => confirmarExclusao = true">Excluir produto</button>
-            </div>
-        }
-    </div>
-}
+        </div>
+    }
+</div>
 
 @code {
     [Parameter]
