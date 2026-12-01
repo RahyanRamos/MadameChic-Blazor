@@ -1,0 +1,53 @@
+@page "/clientes/novo"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<NovoCliente> Logger
+
+<PageTitle>Novo cliente | Madame Chic</PageTitle>
+
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Novo cliente">
+        <a class="btn btn-outline-secondary" href="clientes">Voltar aos clientes</a>
+    </CabecalhoPagina>
+
+    @if (falhaAoSalvar)
+    {
+        <Aviso Tipo="danger">Não foi possível cadastrar o cliente. Tente novamente.</Aviso>
+    }
+
+    <ClienteFormulario Cliente="novo" AoSalvar="CadastrarAsync" TextoBotao="Cadastrar cliente" Ocupado="salvando" />
+</div>
+
+@code {
+    private readonly Cliente novo = new();
+    private bool salvando;
+    private bool falhaAoSalvar;
+
+    private async Task CadastrarAsync(Cliente cliente)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        falhaAoSalvar = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            db.Clientes.Add(cliente);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"clientes/{cliente.Id}?acao=cadastrado");
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao cadastrar cliente.");
+            falhaAoSalvar = true;
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

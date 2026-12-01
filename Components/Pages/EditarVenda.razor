@@ -1,0 +1,150 @@
+@page "/vendas/{Id:int}/editar"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<EditarVenda> Logger
+
+<PageTitle>Editar venda | Madame Chic</PageTitle>
+
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Editar venda">
+        <a class="btn btn-outline-secondary" href="@($"vendas/{Id}")">Voltar aos detalhes</a>
+    </CabecalhoPagina>
+
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
+
+    @if (carregando)
+    {
+        <p class="text-body-secondary" role="status">Carregando venda…</p>
+    }
+    else if (venda is not null && clientes is not null && produtos is not null)
+    {
+        <VendaFormulario Venda="venda" Clientes="clientes" Produtos="produtos" AoSalvar="SalvarAsync" Ocupado="salvando" />
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Venda? venda;
+    private List<Cliente>? clientes;
+    private List<Produto>? produtos;
+    private string? erro;
+    private bool carregando;
+    private bool salvando;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        venda = null;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrada = await db.Vendas.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+            var listaClientes = await db.Clientes.AsNoTracking().OrderBy(cliente => cliente.Nome).ToListAsync();
+            var listaProdutos = await db.Produtos.AsNoTracking().OrderBy(produto => produto.Nome).ToListAsync();
+
+            if (id == Id)
+            {
+                venda = encontrada;
+                clientes = listaClientes;
+                produtos = listaProdutos;
+                if (venda is null)
+                {
+                    Navegacao.NotFound();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar a venda {VendaId} para edição.", id);
+            if (id == Id)
+            {
+                erro = "Não foi possível carregar a venda para edição.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                carregando = false;
+            }
+        }
+    }
+
+    private async Task SalvarAsync(Venda alterada)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            // Busca a venda só se ela não foi alterada desde que a página abriu.
+            var atual = await db.Vendas.SingleOrDefaultAsync(
+                item => item.Id == alterada.Id && item.Versao == alterada.Versao);
+
+            if (atual is null)
+            {
+                erro = "A venda foi alterada ou excluída enquanto você editava. Volte aos detalhes para conferir o registro atual.";
+                return;
+            }
+
+            // Devolve ao estoque a quantidade da venda original.
+            var produtoAnterior = await db.Produtos.SingleAsync(item => item.Id == atual.ProdutoId);
+            produtoAnterior.Quantidade += atual.Quantidade;
+            produtoAnterior.Versao = Guid.NewGuid();
+
+            // Retira do estoque a nova quantidade (o produto pode ser o mesmo ou outro).
+            var produtoNovo = await db.Produtos.SingleOrDefaultAsync(item => item.Id == alterada.ProdutoId);
+            if (produtoNovo is null)
+            {
+                erro = "O produto selecionado não existe mais.";
+                return;
+            }
+
+            if (alterada.Quantidade > produtoNovo.Quantidade)
+            {
+                erro = $"Estoque insuficiente: há {produtoNovo.Quantidade} unidade(s) de {produtoNovo.Nome}.";
+                return;
+            }
+
+            produtoNovo.Quantidade -= alterada.Quantidade;
+            produtoNovo.Versao = Guid.NewGuid();
+
+            atual.ClienteId = alterada.ClienteId;
+            atual.ProdutoId = alterada.ProdutoId;
+            atual.Quantidade = alterada.Quantidade;
+            atual.ValorUnitario = alterada.ValorUnitario;
+            atual.DataVenda = alterada.DataVenda;
+            atual.Versao = Guid.NewGuid();
+
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"vendas/{atual.Id}?acao=atualizada");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "A venda ou o estoque mudou enquanto você editava. Volte aos detalhes para conferir o registro atual.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao salvar a venda {VendaId}.", alterada.Id);
+            erro = "Não foi possível salvar a venda. Tente novamente.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

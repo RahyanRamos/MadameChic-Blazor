@@ -1,0 +1,88 @@
+<EditForm Model="Venda" OnValidSubmit="EnviarAsync" FormName="venda" class="card card-body shadow-sm p-3 p-sm-4" novalidate>
+    <DataAnnotationsValidator />
+
+    <fieldset disabled="@Ocupado">
+        <div class="row g-3">
+            <div class="col-12">
+                <label for="venda-cliente" class="form-label">Cliente</label>
+                <InputSelect id="venda-cliente" class="form-select" @bind-Value="Venda.ClienteId">
+                    <option value="0">Selecione um cliente…</option>
+                    @foreach (var cliente in Clientes)
+                    {
+                        <option value="@cliente.Id">@cliente.Nome</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => Venda.ClienteId)" />
+            </div>
+            <div class="col-12">
+                <label for="venda-produto" class="form-label">Produto</label>
+                <InputSelect id="venda-produto" class="form-select"
+                             @bind-Value:get="Venda.ProdutoId" @bind-Value:set="DefinirProduto">
+                    <option value="0">Selecione um produto…</option>
+                    @foreach (var produto in Produtos)
+                    {
+                        <option value="@produto.Id">@produto.Nome (@produto.Preco.ToString("C") · @produto.Quantidade em estoque)</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => Venda.ProdutoId)" />
+            </div>
+            <div class="col-md-4">
+                <label for="venda-quantidade" class="form-label">Quantidade</label>
+                <InputNumber id="venda-quantidade" class="form-control" @bind-Value="Venda.Quantidade"
+                             step="1" ParsingErrorMessage="Informe uma quantidade inteira." />
+                <ValidationMessage For="@(() => Venda.Quantidade)" />
+            </div>
+            <div class="col-md-4">
+                <label for="venda-valor" class="form-label">Valor unitário (R$)</label>
+                <InputNumber id="venda-valor" class="form-control" @bind-Value="Venda.ValorUnitario"
+                             step="0.01" ParsingErrorMessage="Informe um valor válido." />
+                <ValidationMessage For="@(() => Venda.ValorUnitario)" />
+            </div>
+            <div class="col-md-4">
+                <label for="venda-data" class="form-label">Data da venda</label>
+                <InputDate id="venda-data" class="form-control" @bind-Value="Venda.DataVenda"
+                           ParsingErrorMessage="Informe uma data válida." />
+                <ValidationMessage For="@(() => Venda.DataVenda)" />
+            </div>
+        </div>
+
+        <p class="mt-3 mb-0">Total da venda: <strong>@Venda.ValorTotal.ToString("C")</strong></p>
+
+        <div class="d-grid d-sm-flex justify-content-sm-end mt-4">
+            <button class="btn btn-primary" type="submit">@(Ocupado ? "Salvando…" : TextoBotao)</button>
+        </div>
+    </fieldset>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired]
+    public Venda Venda { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Cliente> Clientes { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Produto> Produtos { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Venda> AoSalvar { get; set; }
+
+    [Parameter]
+    public string TextoBotao { get; set; } = "Salvar venda";
+
+    [Parameter]
+    public bool Ocupado { get; set; }
+
+    // Ao trocar o produto, o valor unitário recebe o preço atual dele.
+    private void DefinirProduto(int produtoId)
+    {
+        Venda.ProdutoId = produtoId;
+        var produto = Produtos.FirstOrDefault(item => item.Id == produtoId);
+        if (produto is not null)
+        {
+            Venda.ValorUnitario = produto.Preco;
+        }
+    }
+
+    private Task EnviarAsync() => AoSalvar.InvokeAsync(Venda);
+}

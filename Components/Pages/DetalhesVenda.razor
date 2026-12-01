@@ -1,0 +1,192 @@
+@page "/vendas/{Id:int}"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<DetalhesVenda> Logger
+
+<PageTitle>Detalhes da venda | Madame Chic</PageTitle>
+
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="@(venda is null ? "Detalhes da venda" : $"Venda {venda.Id}")"
+                     Descricao="@venda?.Cliente?.Nome">
+        <a class="btn btn-outline-secondary" href="vendas">Voltar às vendas</a>
+    </CabecalhoPagina>
+
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
+    else if (Acao == "cadastrada")
+    {
+        <Aviso Tipo="success">Venda registrada. O estoque do produto foi atualizado.</Aviso>
+    }
+    else if (Acao == "atualizada")
+    {
+        <Aviso Tipo="success">Venda atualizada.</Aviso>
+    }
+
+    @if (carregando)
+    {
+        <p class="text-body-secondary" role="status">Carregando venda…</p>
+    }
+    else if (venda is not null)
+    {
+        <div class="card card-body shadow-sm p-3 p-sm-4">
+            <dl class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3 mb-4">
+                <div class="col">
+                    <dt class="small text-body-secondary">Data</dt>
+                    <dd class="fs-5 mb-0">@venda.DataVenda.ToString("d")</dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Cliente</dt>
+                    <dd class="fs-5 mb-0 text-break">
+                        <a href="@($"clientes/{venda.ClienteId}")">@venda.Cliente?.Nome</a>
+                    </dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Produto</dt>
+                    <dd class="fs-5 mb-0 text-break">
+                        <a href="@($"produtos/{venda.ProdutoId}")">@venda.Produto?.Nome</a>
+                    </dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Quantidade</dt>
+                    <dd class="fs-5 mb-0">@venda.Quantidade</dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Valor unitário</dt>
+                    <dd class="fs-5 mb-0">@venda.ValorUnitario.ToString("C")</dd>
+                </div>
+                <div class="col">
+                    <dt class="small text-body-secondary">Total</dt>
+                    <dd class="fs-5 mb-0 fw-semibold">@venda.ValorTotal.ToString("C")</dd>
+                </div>
+            </dl>
+
+            @if (confirmarExclusao)
+            {
+                <Aviso Tipo="warning">Excluir a venda de <strong>@venda.Cliente?.Nome</strong>? A quantidade volta ao estoque.</Aviso>
+            }
+
+            <div class="d-grid d-sm-flex flex-wrap justify-content-sm-end gap-2">
+                @if (confirmarExclusao)
+                {
+                    <button type="button" class="btn btn-danger" disabled="@excluindo" @onclick="ExcluirAsync">
+                        @(excluindo ? "Excluindo…" : "Confirmar exclusão")
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@excluindo"
+                            @onclick="() => confirmarExclusao = false">Cancelar</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary" href="@($"vendas/{venda.Id}/editar")">Editar venda</a>
+                    <button type="button" class="btn btn-outline-danger"
+                            @onclick="() => confirmarExclusao = true">Excluir venda</button>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Acao { get; set; }
+
+    private Venda? venda;
+    private string? erro;
+    private bool carregando;
+    private bool confirmarExclusao;
+    private bool excluindo;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        venda = null;
+        erro = null;
+        confirmarExclusao = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrada = await db.Vendas.AsNoTracking()
+                .Include(item => item.Cliente)
+                .Include(item => item.Produto)
+                .SingleOrDefaultAsync(item => item.Id == id);
+
+            if (id == Id)
+            {
+                venda = encontrada;
+                if (venda is null)
+                {
+                    Navegacao.NotFound();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar a venda {VendaId}.", id);
+            if (id == Id)
+            {
+                erro = "Não foi possível carregar os detalhes da venda.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                carregando = false;
+            }
+        }
+    }
+
+    private async Task ExcluirAsync()
+    {
+        if (venda is not { } selecionada || !confirmarExclusao || excluindo)
+        {
+            return;
+        }
+
+        excluindo = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            // Busca a venda só se ela não foi alterada desde que a página abriu.
+            var atual = await db.Vendas.SingleOrDefaultAsync(
+                item => item.Id == selecionada.Id && item.Versao == selecionada.Versao);
+
+            if (atual is null)
+            {
+                erro = "A venda foi alterada ou excluída. Volte à listagem para conferir o registro atual.";
+                return;
+            }
+
+            // Devolve a quantidade vendida ao estoque antes de remover a venda.
+            var produto = await db.Produtos.SingleAsync(item => item.Id == atual.ProdutoId);
+            produto.Quantidade += atual.Quantidade;
+            produto.Versao = Guid.NewGuid();
+
+            db.Vendas.Remove(atual);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo("vendas?excluida=true");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "A venda ou o estoque mudou durante a exclusão. Tente novamente.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao excluir a venda {VendaId}.", selecionada.Id);
+            erro = "Não foi possível excluir a venda. Tente novamente.";
+        }
+        finally
+        {
+            excluindo = false;
+            confirmarExclusao = false;
+        }
+    }
+}

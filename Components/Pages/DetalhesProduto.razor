@@ -135,6 +135,12 @@
         try
         {
             await using var db = await Banco.CreateDbContextAsync();
+            if (await db.Vendas.AnyAsync(venda => venda.ProdutoId == selecionado.Id))
+            {
+                erro = "Este produto tem vendas registradas e não pode ser excluído.";
+                return;
+            }
+
             db.Produtos.Remove(selecionado);
             await db.SaveChangesAsync();
             Navegacao.NavigateTo("produtos?excluido=true");

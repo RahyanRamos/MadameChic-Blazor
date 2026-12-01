@@ -1,0 +1,112 @@
+@page "/vendas/nova"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<NovaVenda> Logger
+
+<PageTitle>Nova venda | Madame Chic</PageTitle>
+
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Nova venda">
+        <a class="btn btn-outline-secondary" href="vendas">Voltar às vendas</a>
+    </CabecalhoPagina>
+
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
+
+    @if (clientes is null || produtos is null)
+    {
+        @if (erro is null)
+        {
+            <p class="text-body-secondary" role="status">Carregando clientes e produtos…</p>
+        }
+    }
+    else if (clientes.Count == 0)
+    {
+        <Aviso Tipo="warning">Cadastre um cliente antes de registrar uma venda.</Aviso>
+        <a class="btn btn-primary" href="clientes/novo">Novo cliente</a>
+    }
+    else if (produtos.Count == 0)
+    {
+        <Aviso Tipo="warning">Cadastre um produto antes de registrar uma venda.</Aviso>
+        <a class="btn btn-primary" href="produtos/novo">Novo produto</a>
+    }
+    else
+    {
+        <VendaFormulario Venda="nova" Clientes="clientes" Produtos="produtos" AoSalvar="CadastrarAsync"
+                         TextoBotao="Registrar venda" Ocupado="salvando" />
+    }
+</div>
+
+@code {
+    private readonly Venda nova = new();
+    private List<Cliente>? clientes;
+    private List<Produto>? produtos;
+    private string? erro;
+    private bool salvando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            clientes = await db.Clientes.AsNoTracking().OrderBy(cliente => cliente.Nome).ToListAsync();
+            produtos = await db.Produtos.AsNoTracking().OrderBy(produto => produto.Nome).ToListAsync();
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar os clientes e produtos para a venda.");
+            erro = "Não foi possível carregar os clientes e produtos. Tente novamente.";
+        }
+    }
+
+    private async Task CadastrarAsync(Venda venda)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var produto = await db.Produtos.SingleOrDefaultAsync(item => item.Id == venda.ProdutoId);
+
+            if (produto is null)
+            {
+                erro = "O produto selecionado não existe mais.";
+                return;
+            }
+
+            if (venda.Quantidade > produto.Quantidade)
+            {
+                erro = $"Estoque insuficiente: há {produto.Quantidade} unidade(s) de {produto.Nome}.";
+                return;
+            }
+
+            // A venda e a baixa no estoque são gravadas juntas no mesmo SaveChanges.
+            produto.Quantidade -= venda.Quantidade;
+            produto.Versao = Guid.NewGuid();
+            db.Vendas.Add(venda);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"vendas/{venda.Id}?acao=cadastrada");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "O estoque do produto mudou enquanto você registrava a venda. Tente novamente.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao cadastrar venda.");
+            erro = "Não foi possível registrar a venda. Tente novamente.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}
