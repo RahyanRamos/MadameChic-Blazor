@@ -24,8 +24,48 @@
     <div><a class="btn btn-primary" href="produtos">Gerenciar produtos</a></div>
 </section>
 
+<section class="card card-body shadow-sm painel-compacto mt-3" aria-labelledby="resumo-clientes">
+    <h2 id="resumo-clientes" class="h5">Clientes</h2>
+    @if (totalClientes is int clientes)
+    {
+        <p class="mb-3"><strong class="fs-2 me-1">@clientes</strong> @(clientes == 1 ? "cliente cadastrado" : "clientes cadastrados")</p>
+    }
+    else if (falhaAoConsultar)
+    {
+        <Aviso Tipo="warning">A contagem de clientes está indisponível.</Aviso>
+    }
+    else
+    {
+        <p class="text-body-secondary" role="status">Carregando o total de clientes…</p>
+    }
+    <div><a class="btn btn-primary" href="clientes">Gerenciar clientes</a></div>
+</section>
+
+<section class="card card-body shadow-sm painel-compacto mt-3" aria-labelledby="resumo-vendas">
+    <h2 id="resumo-vendas" class="h5">Vendas</h2>
+    @if (totalVendas is int quantidade)
+    {
+        <p class="mb-3">
+            <strong class="fs-2 me-1">@quantidade</strong> @(quantidade == 1 ? "venda registrada" : "vendas registradas")
+            somando <strong>@valorVendido.ToString("C")</strong>
+        </p>
+    }
+    else if (falhaAoConsultar)
+    {
+        <Aviso Tipo="warning">O resumo de vendas está indisponível.</Aviso>
+    }
+    else
+    {
+        <p class="text-body-secondary" role="status">Carregando o resumo de vendas…</p>
+    }
+    <div><a class="btn btn-primary" href="vendas">Gerenciar vendas</a></div>
+</section>
+
 @code {
     private int? totalProdutos;
+    private int? totalClientes;
+    private int? totalVendas;
+    private decimal valorVendido;
     private bool falhaAoConsultar;
 
     protected override async Task OnInitializedAsync()
@@ -34,10 +74,13 @@
         {
             await using var db = await Banco.CreateDbContextAsync();
             totalProdutos = await db.Produtos.CountAsync();
+            totalClientes = await db.Clientes.CountAsync();
+            totalVendas = await db.Vendas.CountAsync();
+            valorVendido = await db.Vendas.SumAsync(venda => venda.Quantidade * venda.ValorUnitario);
         }
         catch (Exception ex) when (ex is DbException or AuthenticationException)
         {
-            Logger.LogError(ex, "Erro ao contar os produtos.");
+            Logger.LogError(ex, "Erro ao consultar o resumo da loja.");
             falhaAoConsultar = true;
         }
     }

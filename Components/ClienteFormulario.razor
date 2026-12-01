@@ -1,0 +1,54 @@
+<EditForm Model="Cliente" OnValidSubmit="EnviarAsync" FormName="cliente" class="card card-body shadow-sm p-3 p-sm-4" novalidate>
+    <DataAnnotationsValidator />
+
+    <fieldset disabled="@Ocupado">
+        <div class="row g-3">
+            <div class="col-12">
+                <label for="cliente-nome" class="form-label">Nome</label>
+                <InputText id="cliente-nome" class="form-control" maxlength="120"
+                           @bind-Value:get="Cliente.Nome" @bind-Value:set="DefinirNome" />
+                <ValidationMessage For="@(() => Cliente.Nome)" />
+            </div>
+            <div class="col-md-7">
+                <label for="cliente-email" class="form-label">E-mail <span class="text-body-secondary">(opcional)</span></label>
+                <InputText id="cliente-email" type="email" class="form-control" maxlength="150"
+                           @bind-Value:get="Cliente.Email" @bind-Value:set="DefinirEmail" />
+                <ValidationMessage For="@(() => Cliente.Email)" />
+            </div>
+            <div class="col-md-5">
+                <label for="cliente-telefone" class="form-label">Telefone <span class="text-body-secondary">(opcional)</span></label>
+                <InputText id="cliente-telefone" type="tel" class="form-control" maxlength="15" placeholder="(65) 99999-9999"
+                           inputmode="numeric" data-mascara="telefone"
+                           @bind-Value:get="Cliente.Telefone" @bind-Value:set="DefinirTelefone" />
+                <ValidationMessage For="@(() => Cliente.Telefone)" />
+            </div>
+        </div>
+
+        <div class="d-grid d-sm-flex justify-content-sm-end mt-4">
+            <button class="btn btn-primary" type="submit">@(Ocupado ? "Salvando…" : TextoBotao)</button>
+        </div>
+    </fieldset>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired]
+    public Cliente Cliente { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public EventCallback<Cliente> AoSalvar { get; set; }
+
+    [Parameter]
+    public string TextoBotao { get; set; } = "Salvar cliente";
+
+    [Parameter]
+    public bool Ocupado { get; set; }
+
+    private void DefinirNome(string? nome) => Cliente.Nome = nome?.Trim() ?? "";
+
+    // Campos opcionais em branco são gravados como nulos.
+    private void DefinirEmail(string? email) => Cliente.Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+
+    private void DefinirTelefone(string? telefone) => Cliente.Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+
+    private Task EnviarAsync() => AoSalvar.InvokeAsync(Cliente);
+}

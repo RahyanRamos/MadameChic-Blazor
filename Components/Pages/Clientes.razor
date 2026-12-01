@@ -1,0 +1,91 @@
+@page "/clientes"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject ILogger<Clientes> Logger
+
+<PageTitle>Clientes | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="Clientes" Descricao="Consulte os clientes cadastrados na loja.">
+    <a class="btn btn-primary" href="clientes/novo">Novo cliente</a>
+</CabecalhoPagina>
+
+@if (Excluido == "true")
+{
+    <Aviso Tipo="success">Cliente excluído.</Aviso>
+}
+
+@if (falhaAoConsultar)
+{
+    <Aviso Tipo="danger">Não foi possível consultar os clientes. Tente novamente.</Aviso>
+    <button class="btn btn-outline-primary" @onclick="CarregarAsync">Tentar novamente</button>
+}
+else if (clientes is null)
+{
+    <p class="text-body-secondary" role="status">Carregando clientes…</p>
+}
+else if (clientes.Count == 0)
+{
+    <Aviso>Nenhum cliente cadastrado.</Aviso>
+}
+else
+{
+    <div class="card shadow-sm overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Clientes cadastrados</caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">E-mail</th>
+                        <th scope="col">Telefone</th>
+                        <th scope="col" class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var cliente in clientes)
+                    {
+                        <tr @key="cliente.Id">
+                            <th scope="row">@cliente.Nome</th>
+                            <td class="text-break">@(cliente.Email ?? "—")</td>
+                            <td class="text-nowrap">@(cliente.Telefone ?? "—")</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" href="@($"clientes/{cliente.Id}")"
+                                   aria-label="@($"Ver detalhes de {cliente.Nome}")">Detalhes</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="@($"clientes/{cliente.Id}/editar")"
+                                   aria-label="@($"Editar {cliente.Nome}")">Editar</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Excluido { get; set; }
+
+    private List<Cliente>? clientes;
+    private bool falhaAoConsultar;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        falhaAoConsultar = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            clientes = await db.Clientes.AsNoTracking()
+                .OrderBy(cliente => cliente.Nome)
+                .ThenBy(cliente => cliente.Id)
+                .ToListAsync();
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao consultar os clientes.");
+            falhaAoConsultar = true;
+        }
+    }
+}

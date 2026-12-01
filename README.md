@@ -37,3 +37,10 @@ Mantenha a tabela `__EFMigrationsHistory`. O EF Core consulta esse histórico pa
 - `Produto.cs` define os campos e as regras de validação. O `LojaDbContext` mapeia os produtos para a tabela criada pela migration.
 - `ProdutoFormulario.razor` reutiliza o `EditForm` no cadastro e na edição. A página passa o produto por `[Parameter]` e recebe o envio válido por `EventCallback<Produto>`.
 - `CabecalhoPagina.razor` recebe os links de ação por `ChildContent`. `Aviso.razor` recebe a mensagem pelo mesmo mecanismo. As páginas fazem as consultas e alterações usando `IDbContextFactory<LojaDbContext>`.
+
+## Código dos módulos de Clientes e Vendas
+
+- `Cliente.cs` guarda o nome, o e-mail e o telefone. O e-mail e o telefone são opcionais, mas precisam ter um formato válido. `ClienteFormulario.razor` é usado no cadastro e na edição de clientes.
+- `Venda.cs` guarda a data, a quantidade e o valor unitário. Os campos `ClienteId` e `ProdutoId` ligam cada venda a um cliente e a um produto. No `LojaDbContext`, um cliente tem várias vendas e um produto tem várias vendas. Clientes e produtos que já têm vendas não podem ser excluídos.
+- `VendaFormulario.razor` é usado no cadastro e na edição. A página passa a venda e as listas de clientes e produtos por `[Parameter]`. O formulário avisa a página pelo `EventCallback<Venda>` quando o envio é válido. Ao escolher o produto, o valor unitário recebe o preço dele.
+- Ao registrar uma venda, a quantidade sai do estoque. Ao editar ou excluir, a quantidade anterior volta para o estoque. A venda e o estoque são gravados no mesmo `SaveChanges`. A listagem e os detalhes mostram o nome do cliente e do produto, e não só o Id.

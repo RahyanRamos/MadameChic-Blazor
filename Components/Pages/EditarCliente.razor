@@ -1,0 +1,115 @@
+@page "/clientes/{Id:int}/editar"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<EditarCliente> Logger
+
+<PageTitle>Editar cliente | Madame Chic</PageTitle>
+
+<div class="produto-pagina">
+    <CabecalhoPagina Titulo="Editar cliente">
+        <a class="btn btn-outline-secondary" href="@($"clientes/{Id}")">Voltar aos detalhes</a>
+    </CabecalhoPagina>
+
+    @if (erro is not null)
+    {
+        <Aviso Tipo="danger">@erro</Aviso>
+    }
+
+    @if (carregando)
+    {
+        <p class="text-body-secondary" role="status">Carregando cliente…</p>
+    }
+    else if (cliente is not null)
+    {
+        <ClienteFormulario Cliente="cliente" AoSalvar="SalvarAsync" Ocupado="salvando" />
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Cliente? cliente;
+    private string? erro;
+    private bool carregando;
+    private bool salvando;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        cliente = null;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrado = await db.Clientes.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+
+            if (id == Id)
+            {
+                cliente = encontrado;
+                if (cliente is null)
+                {
+                    Navegacao.NotFound();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar o cliente {ClienteId} para edição.", id);
+            if (id == Id)
+            {
+                erro = "Não foi possível carregar o cliente para edição.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                carregando = false;
+            }
+        }
+    }
+
+    private async Task SalvarAsync(Cliente alterado)
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        salvando = true;
+        erro = null;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var atualizado = new Cliente
+            {
+                Id = alterado.Id,
+                Nome = alterado.Nome,
+                Email = alterado.Email,
+                Telefone = alterado.Telefone
+            };
+
+            var entrada = db.Clientes.Update(atualizado);
+            entrada.Property(item => item.Versao).OriginalValue = alterado.Versao;
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"clientes/{atualizado.Id}?acao=atualizado");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "O cliente foi alterado ou excluído enquanto você editava. Volte aos detalhes para conferir o registro atual.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao salvar o cliente {ClienteId}.", alterado.Id);
+            erro = "Não foi possível salvar o cliente. Tente novamente.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

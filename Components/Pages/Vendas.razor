@@ -1,0 +1,97 @@
+@page "/vendas"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject ILogger<Vendas> Logger
+
+<PageTitle>Vendas | Madame Chic</PageTitle>
+
+<CabecalhoPagina Titulo="Vendas" Descricao="Consulte as vendas registradas na loja.">
+    <a class="btn btn-primary" href="vendas/nova">Nova venda</a>
+</CabecalhoPagina>
+
+@if (Excluida == "true")
+{
+    <Aviso Tipo="success">Venda excluída. A quantidade voltou ao estoque.</Aviso>
+}
+
+@if (falhaAoConsultar)
+{
+    <Aviso Tipo="danger">Não foi possível consultar as vendas. Tente novamente.</Aviso>
+    <button class="btn btn-outline-primary" @onclick="CarregarAsync">Tentar novamente</button>
+}
+else if (vendas is null)
+{
+    <p class="text-body-secondary" role="status">Carregando vendas…</p>
+}
+else if (vendas.Count == 0)
+{
+    <Aviso>Nenhuma venda registrada.</Aviso>
+}
+else
+{
+    <div class="card shadow-sm overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Vendas registradas</caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Data</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Produto</th>
+                        <th scope="col" class="text-end">Qtd.</th>
+                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col" class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var venda in vendas)
+                    {
+                        <tr @key="venda.Id">
+                            <td class="text-nowrap">@venda.DataVenda.ToString("d")</td>
+                            <th scope="row">@venda.Cliente?.Nome</th>
+                            <td>@venda.Produto?.Nome</td>
+                            <td class="text-end">@venda.Quantidade</td>
+                            <td class="text-end text-nowrap">@venda.ValorTotal.ToString("C")</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" href="@($"vendas/{venda.Id}")"
+                                   aria-label="@($"Ver detalhes da venda {venda.Id}")">Detalhes</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="@($"vendas/{venda.Id}/editar")"
+                                   aria-label="@($"Editar a venda {venda.Id}")">Editar</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Excluida { get; set; }
+
+    private List<Venda>? vendas;
+    private bool falhaAoConsultar;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        falhaAoConsultar = false;
+
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            vendas = await db.Vendas.AsNoTracking()
+                .Include(venda => venda.Cliente)
+                .Include(venda => venda.Produto)
+                .OrderByDescending(venda => venda.DataVenda)
+                .ThenByDescending(venda => venda.Id)
+                .ToListAsync();
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao consultar as vendas.");
+            falhaAoConsultar = true;
+        }
+    }
+}
