@@ -47,6 +47,33 @@ namespace MadameChic_Blazor.Migrations
                     b.ToTable("Clientes");
                 });
 
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Parcela", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(13, 2)
+                        .HasColumnType("decimal(13,2)");
+
+                    b.Property<DateTime>("Vencimento")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("VendaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendaId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("Parcelas");
+                });
+
             modelBuilder.Entity("MadameChic_Blazor.Components.Models.Produto", b =>
                 {
                     b.Property<int>("Id")
@@ -74,6 +101,37 @@ namespace MadameChic_Blazor.Migrations
                     b.ToTable("Produtos");
                 });
 
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Recebimento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("DataRecebimento")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("FormaPagamento")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ParcelaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(13, 2)
+                        .HasColumnType("decimal(13,2)");
+
+                    b.Property<int>("VendaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParcelaId");
+
+                    b.HasIndex("VendaId");
+
+                    b.ToTable("Recebimentos");
+                });
+
             modelBuilder.Entity("MadameChic_Blazor.Components.Models.Venda", b =>
                 {
                     b.Property<int>("Id")
@@ -84,6 +142,15 @@ namespace MadameChic_Blazor.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime>("DataVenda")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("IntervaloDias")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NumeroParcelas")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PrimeiroVencimento")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("ProdutoId")
@@ -109,6 +176,32 @@ namespace MadameChic_Blazor.Migrations
                     b.ToTable("Vendas");
                 });
 
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Parcela", b =>
+                {
+                    b.HasOne("MadameChic_Blazor.Components.Models.Venda", "Venda")
+                        .WithMany("Parcelas")
+                        .HasForeignKey("VendaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Venda");
+                });
+
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Recebimento", b =>
+                {
+                    b.HasOne("MadameChic_Blazor.Components.Models.Parcela", null)
+                        .WithMany("Recebimentos")
+                        .HasForeignKey("ParcelaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MadameChic_Blazor.Components.Models.Venda", null)
+                        .WithMany("Recebimentos")
+                        .HasForeignKey("VendaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MadameChic_Blazor.Components.Models.Venda", b =>
                 {
                     b.HasOne("MadameChic_Blazor.Components.Models.Cliente", "Cliente")
@@ -126,6 +219,18 @@ namespace MadameChic_Blazor.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Produto");
+                });
+
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Parcela", b =>
+                {
+                    b.Navigation("Recebimentos");
+                });
+
+            modelBuilder.Entity("MadameChic_Blazor.Components.Models.Venda", b =>
+                {
+                    b.Navigation("Parcelas");
+
+                    b.Navigation("Recebimentos");
                 });
 #pragma warning restore 612, 618
         }

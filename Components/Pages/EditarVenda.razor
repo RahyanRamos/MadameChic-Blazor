@@ -47,6 +47,11 @@
         {
             await using var db = await Banco.CreateDbContextAsync();
             var encontrada = await db.Vendas.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+            if (encontrada is not null && await db.Recebimentos.AnyAsync(item => item.VendaId == id))
+            {
+                Navegacao.NavigateTo($"vendas/{id}");
+                return;
+            }
             var listaClientes = await db.Clientes.AsNoTracking().OrderBy(cliente => cliente.Nome).ToListAsync();
             var listaProdutos = await db.Produtos.AsNoTracking().OrderBy(produto => produto.Nome).ToListAsync();
 
@@ -92,7 +97,7 @@
         {
             await using var db = await Banco.CreateDbContextAsync();
             // Busca a venda só se ela não foi alterada desde que a página abriu.
-            var atual = await db.Vendas.SingleOrDefaultAsync(
+            var atual = await db.Vendas.Include(item => item.Parcelas).SingleOrDefaultAsync(
                 item => item.Id == alterada.Id && item.Versao == alterada.Versao);
 
             if (atual is null)
@@ -100,6 +105,16 @@
                 erro = "A venda foi alterada ou excluída enquanto você editava. Volte aos detalhes para conferir o registro atual.";
                 return;
             }
+
+            if (await db.Recebimentos.AnyAsync(item => item.VendaId == atual.Id))
+            {
+                erro = "Vendas com recebimentos não podem ser editadas ou excluídas.";
+                return;
+            }
+
+            System.ComponentModel.DataAnnotations.Validator.ValidateObject(alterada,
+                new System.ComponentModel.DataAnnotations.ValidationContext(alterada), true);
+            var novasParcelas = alterada.CriarParcelas();
 
             // Devolve ao estoque a quantidade da venda original.
             var produtoAnterior = await db.Produtos.SingleAsync(item => item.Id == atual.ProdutoId);
@@ -128,10 +143,19 @@
             atual.Quantidade = alterada.Quantidade;
             atual.ValorUnitario = alterada.ValorUnitario;
             atual.DataVenda = alterada.DataVenda;
+            atual.NumeroParcelas = alterada.NumeroParcelas;
+            atual.IntervaloDias = alterada.IntervaloDias;
+            atual.PrimeiroVencimento = alterada.PrimeiroVencimento;
+            db.Parcelas.RemoveRange(atual.Parcelas);
+            atual.Parcelas = novasParcelas;
             atual.Versao = Guid.NewGuid();
 
             await db.SaveChangesAsync();
             Navegacao.NavigateTo($"vendas/{atual.Id}?acao=atualizada");
+        }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex)
+        {
+            erro = ex.Message;
         }
         catch (DbUpdateConcurrencyException)
         {

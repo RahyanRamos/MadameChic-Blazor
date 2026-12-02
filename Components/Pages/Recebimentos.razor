@@ -1,0 +1,120 @@
+@page "/recebimentos"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject ILogger<Recebimentos> Logger
+
+<PageTitle>Recebimentos | Madame Chic</PageTitle>
+<CabecalhoPagina Titulo="Recebimentos" Descricao="Acompanhe as parcelas das vendas e registre os pagamentos.">
+    <a class="btn btn-outline-secondary" href="vendas">Consultar vendas</a>
+</CabecalhoPagina>
+@if (erro)
+{
+    <Aviso Tipo="danger">Não foi possível consultar os recebimentos.</Aviso>
+    <button class="btn btn-outline-primary" @onclick="CarregarAsync">Tentar novamente</button>
+}
+else if (parcelas is null)
+{
+    <p role="status">Carregando recebimentos…</p>
+}
+else
+{
+    @if (VendaId is not null)
+    {
+        <p>Recebimentos da venda @VendaId · <a href="recebimentos">Ver todas as vendas</a></p>
+    }
+    <div class="row g-3 mb-3">
+        <div class="col-sm-4"><div class="card card-body">Previsto <strong>@parcelas.Sum(item => item.Valor).ToString("C")</strong></div></div>
+        <div class="col-sm-4"><div class="card card-body">Recebido <strong>@parcelas.Sum(item => item.ValorRecebido).ToString("C")</strong></div></div>
+        <div class="col-sm-4"><div class="card card-body">A receber <strong>@parcelas.Sum(item => item.SaldoPendente).ToString("C")</strong></div></div>
+    </div>
+    <div class="mb-3">
+        <label for="recebimentos-situacao" class="form-label">Situação das parcelas</label>
+        <select id="recebimentos-situacao" class="form-select" @bind="filtro">
+            <option value="pendentes">Em aberto (inclui parciais e vencidas)</option>
+            <option value="vencidas">Vencidas</option>
+            <option value="recebidas">Recebidas</option>
+            <option value="todas">Todas</option>
+        </select>
+    </div>
+    @if (Filtradas.Count == 0)
+    {
+        <Aviso>Nenhum recebimento encontrado para este filtro.</Aviso>
+    }
+    else
+    {
+        <div class="card shadow-sm overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <caption class="visually-hidden">Parcelas a receber e recebidas</caption>
+                    <thead class="table-light"><tr>
+                        <th scope="col">Venda</th><th scope="col">Cliente</th><th scope="col">Parcela</th>
+                        <th scope="col">Vencimento</th><th scope="col" class="text-end">Valor</th>
+                        <th scope="col" class="text-end">Saldo</th><th scope="col">Situação</th><th scope="col">Ações</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var parcela in Filtradas)
+                        {
+                            <tr @key="parcela.Id">
+                                <td><a href="@($"vendas/{parcela.VendaId}")">@parcela.VendaId</a></td>
+                                <th scope="row">@parcela.Venda?.Cliente?.Nome</th>
+                                <td>@parcela.Numero / @parcela.Venda?.NumeroParcelas</td>
+                                <td class="text-nowrap">@parcela.Vencimento.ToString("d")</td>
+                                <td class="text-end text-nowrap">@parcela.Valor.ToString("C")</td>
+                                <td class="text-end text-nowrap">@parcela.SaldoPendente.ToString("C")</td>
+                                <td><span class="badge @(parcela.Situacao == "Vencida" ? "text-bg-danger" : parcela.Situacao == "Recebida" ? "text-bg-success" : "text-bg-secondary")">@parcela.Situacao</span></td>
+                                <td class="text-nowrap">
+                                    <a class="btn btn-sm btn-outline-primary" href="@($"recebimentos/{parcela.Id}")" aria-label="@($"Detalhes da parcela {parcela.Numero} da venda {parcela.VendaId}")">Detalhes</a>
+                                    @if (parcela.SaldoPendente > 0)
+                                    {
+                                        <a class="btn btn-sm btn-success" href="@($"recebimentos/{parcela.Id}/receber")" aria-label="@($"Receber parcela {parcela.Numero} da venda {parcela.VendaId}")">Receber</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery] public int? VendaId { get; set; }
+    [SupplyParameterFromQuery] public string? Situacao { get; set; }
+    private string filtro = "pendentes";
+    private List<Parcela>? parcelas;
+    private bool erro;
+    private List<Parcela> Filtradas => (parcelas ?? []).Where(item => filtro switch
+    {
+        "vencidas" => item.SaldoPendente > 0 && item.Vencimento.Date < DateTime.Today,
+        "recebidas" => item.SaldoPendente == 0,
+        "todas" => true,
+        _ => item.SaldoPendente > 0
+    }).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        filtro = Situacao is "todas" or "recebidas" or "vencidas" ? Situacao : "pendentes";
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        var vendaId = VendaId;
+        erro = false;
+        parcelas = null;
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var consulta = db.Parcelas.AsNoTracking().Include(item => item.Venda).ThenInclude(item => item!.Cliente)
+                .Include(item => item.Recebimentos).AsQueryable();
+            if (vendaId is int id) consulta = consulta.Where(item => item.VendaId == id);
+            var encontradas = await consulta.OrderBy(item => item.Vencimento).ThenBy(item => item.VendaId).ThenBy(item => item.Numero).ToListAsync();
+            if (vendaId == VendaId) parcelas = encontradas;
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao consultar recebimentos.");
+            if (vendaId == VendaId) erro = true;
+        }
+    }
+}

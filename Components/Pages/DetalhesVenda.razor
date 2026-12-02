@@ -19,6 +19,10 @@
     {
         <Aviso Tipo="success">Venda registrada. O estoque do produto foi atualizado.</Aviso>
     }
+    else if (Acao == "recebida")
+    {
+        <Aviso Tipo="success">Recebimento registrado.</Aviso>
+    }
     else if (Acao == "atualizada")
     {
         <Aviso Tipo="success">Venda atualizada.</Aviso>
@@ -62,6 +66,15 @@
                 </div>
             </dl>
 
+            <h2 class="h5">Condições de recebimento</h2>
+            <p>@venda.NumeroParcelas parcela(s) · Primeiro vencimento: @venda.PrimeiroVencimento.ToString("d") · Intervalo: @venda.IntervaloDias dia(s)</p>
+            <p>@venda.Situacao · Recebido: <strong>@venda.ValorRecebido.ToString("C")</strong> · Saldo: <strong>@venda.SaldoPendente.ToString("C")</strong></p>
+            <div class="mb-3"><a class="btn btn-outline-success" href="@($"recebimentos?vendaId={venda.Id}&situacao=todas")">Consultar recebimentos desta venda</a></div>
+            @if (venda.Recebimentos.Count > 0)
+            {
+                <p class="text-body-secondary">Esta venda possui pagamentos e não pode ser editada ou excluída.</p>
+            }
+
             @if (confirmarExclusao)
             {
                 <Aviso Tipo="warning">Excluir a venda de <strong>@venda.Cliente?.Nome</strong>? A quantidade volta ao estoque.</Aviso>
@@ -78,9 +91,12 @@
                 }
                 else
                 {
-                    <a class="btn btn-primary" href="@($"vendas/{venda.Id}/editar")">Editar venda</a>
-                    <button type="button" class="btn btn-outline-danger"
-                            @onclick="() => confirmarExclusao = true">Excluir venda</button>
+                    @if (venda.Recebimentos.Count == 0)
+                    {
+                        <a class="btn btn-primary" href="@($"vendas/{venda.Id}/editar")">Editar venda</a>
+                        <button type="button" class="btn btn-outline-danger"
+                                @onclick="() => confirmarExclusao = true">Excluir venda</button>
+                    }
                 }
             </div>
         </div>
@@ -112,7 +128,8 @@
         {
             await using var db = await Banco.CreateDbContextAsync();
             var encontrada = await db.Vendas.AsNoTracking()
-                .Include(item => item.Cliente)
+                .Include(venda => venda.Recebimentos)
+                .Include(venda => venda.Cliente)
                 .Include(item => item.Produto)
                 .SingleOrDefaultAsync(item => item.Id == id);
 
@@ -162,6 +179,12 @@
             if (atual is null)
             {
                 erro = "A venda foi alterada ou excluída. Volte à listagem para conferir o registro atual.";
+                return;
+            }
+
+            if (await db.Recebimentos.AnyAsync(item => item.VendaId == atual.Id))
+            {
+                erro = "Vendas com recebimentos não podem ser editadas ou excluídas.";
                 return;
             }
 

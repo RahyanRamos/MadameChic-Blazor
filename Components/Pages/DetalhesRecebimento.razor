@@ -1,0 +1,134 @@
+@page "/recebimentos/{Id:int}"
+@page "/recebimentos/{Id:int}/receber"
+@inject IDbContextFactory<LojaDbContext> Banco
+@inject NavigationManager Navegacao
+@inject ILogger<DetalhesRecebimento> Logger
+
+<PageTitle>Detalhes do recebimento | Madame Chic</PageTitle>
+<CabecalhoPagina Titulo="Detalhes do recebimento">
+    <a class="btn btn-outline-secondary" href="recebimentos">Voltar aos recebimentos</a>
+</CabecalhoPagina>
+@if (erro is not null)
+{
+    <Aviso Tipo="danger">@erro</Aviso>
+}
+@if (Acao == "recebido" && erro is null)
+{
+    <Aviso Tipo="success">Pagamento registrado. O saldo da parcela foi atualizado.</Aviso>
+}
+@if (carregando)
+{
+    <p role="status">Carregando recebimento…</p>
+}
+else if (parcela is not null)
+{
+    <div class="card card-body shadow-sm mb-3">
+        <h2 class="h5">Parcela @parcela.Numero / @parcela.Venda?.NumeroParcelas · @parcela.Situacao</h2>
+        <p><a href="@($"vendas/{parcela.VendaId}")">Venda @parcela.VendaId</a> · @parcela.Venda?.Cliente?.Nome</p>
+        <dl class="row g-3 mb-0">
+            <div class="col-sm-3"><dt>Vencimento</dt><dd>@parcela.Vencimento.ToString("d")</dd></div>
+            <div class="col-sm-3"><dt>Valor</dt><dd>@parcela.Valor.ToString("C")</dd></div>
+            <div class="col-sm-3"><dt>Recebido</dt><dd>@parcela.ValorRecebido.ToString("C")</dd></div>
+            <div class="col-sm-3"><dt>Saldo</dt><dd>@parcela.SaldoPendente.ToString("C")</dd></div>
+        </dl>
+        <div><a href="@($"recebimentos?vendaId={parcela.VendaId}&situacao=todas")">Consultar todas as parcelas desta venda</a></div>
+    </div>
+    @if (parcela.SaldoPendente > 0)
+    {
+        <h2 class="h5">Registrar pagamento</h2>
+        <RecebimentoFormulario Recebimento="recebimento" AoSalvar="SalvarAsync" Ocupado="salvando" />
+    }
+    else
+    {
+        <Aviso Tipo="success">Esta parcela está totalmente recebida.</Aviso>
+    }
+    <h2 class="h5 mt-4">Histórico de pagamentos</h2>
+    @if (parcela.Recebimentos.Count == 0)
+    {
+        <Aviso>Nenhum pagamento registrado para esta parcela.</Aviso>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table">
+                <caption class="visually-hidden">Pagamentos da parcela</caption>
+                <thead><tr><th scope="col">Data</th><th scope="col">Forma de pagamento</th><th scope="col" class="text-end">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var item in parcela.Recebimentos.OrderByDescending(item => item.DataRecebimento).ThenByDescending(item => item.Id))
+                    {
+                        <tr><td>@item.DataRecebimento.ToString("d")</td><td>@item.DescricaoForma</td><td class="text-end">@item.Valor.ToString("C")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery] public string? Acao { get; set; }
+    private Parcela? parcela;
+    private Recebimento recebimento = new();
+    private string? erro;
+    private bool carregando;
+    private bool salvando;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        carregando = true;
+        parcela = null;
+        erro = null;
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var encontrada = await db.Parcelas.AsNoTracking().Include(item => item.Venda).ThenInclude(item => item!.Cliente)
+                .Include(item => item.Recebimentos).SingleOrDefaultAsync(item => item.Id == id);
+            if (id != Id) return;
+            parcela = encontrada;
+            if (parcela is null) Navegacao.NotFound();
+            else recebimento = new() { ParcelaId = id, Valor = parcela.SaldoPendente };
+        }
+        catch (Exception ex) when (ex is DbException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao carregar a parcela {ParcelaId}.", id);
+            if (id == Id) erro = "Não foi possível carregar o recebimento. Volte à listagem e tente novamente.";
+        }
+        finally { if (id == Id) carregando = false; }
+    }
+
+    private async Task SalvarAsync(Recebimento pagamento)
+    {
+        if (salvando || parcela?.Venda is null) return;
+        salvando = true;
+        erro = null;
+        var selecionada = parcela;
+        try
+        {
+            await using var db = await Banco.CreateDbContextAsync();
+            var venda = await db.Vendas.Include(item => item.Recebimentos)
+                .Include(item => item.Parcelas).ThenInclude(item => item.Recebimentos)
+                .SingleOrDefaultAsync(item => item.Id == selecionada.VendaId && item.Versao == selecionada.Venda.Versao);
+            if (venda is null)
+            {
+                erro = "A venda ou seus pagamentos mudaram. Volte à listagem para conferir os valores atuais.";
+                return;
+            }
+            pagamento.ParcelaId = selecionada.Id;
+            venda.Receber(pagamento);
+            await db.SaveChangesAsync();
+            Navegacao.NavigateTo($"recebimentos/{selecionada.Id}?acao=recebido");
+        }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex) { erro = ex.Message; }
+        catch (DbUpdateConcurrencyException)
+        {
+            erro = "Outro usuário alterou a venda ou registrou um pagamento. Volte à listagem para conferir o saldo atual.";
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or AuthenticationException)
+        {
+            Logger.LogError(ex, "Erro ao receber a parcela {ParcelaId}.", selecionada.Id);
+            erro = "Não foi possível registrar o pagamento. Confira o histórico antes de tentar novamente.";
+        }
+        finally { salvando = false; }
+    }
+}

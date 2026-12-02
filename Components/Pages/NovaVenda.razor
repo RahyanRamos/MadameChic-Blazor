@@ -88,12 +88,20 @@
                 return;
             }
 
+            System.ComponentModel.DataAnnotations.Validator.ValidateObject(venda,
+                new System.ComponentModel.DataAnnotations.ValidationContext(venda), true);
+            venda.Parcelas = venda.CriarParcelas();
+
             // A venda e a baixa no estoque são gravadas juntas no mesmo SaveChanges.
             produto.Quantidade -= venda.Quantidade;
             produto.Versao = Guid.NewGuid();
             db.Vendas.Add(venda);
             await db.SaveChangesAsync();
             Navegacao.NavigateTo($"vendas/{venda.Id}?acao=cadastrada");
+        }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex)
+        {
+            erro = ex.Message;
         }
         catch (DbUpdateConcurrencyException)
         {

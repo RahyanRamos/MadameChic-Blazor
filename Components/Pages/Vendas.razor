@@ -39,6 +39,8 @@ else
                         <th scope="col">Produto</th>
                         <th scope="col" class="text-end">Qtd.</th>
                         <th scope="col" class="text-end">Total</th>
+                        <th scope="col">Recebimento</th>
+                        <th scope="col" class="text-end">Saldo</th>
                         <th scope="col" class="text-end">Ações</th>
                     </tr>
                 </thead>
@@ -51,11 +53,16 @@ else
                             <td>@venda.Produto?.Nome</td>
                             <td class="text-end">@venda.Quantidade</td>
                             <td class="text-end text-nowrap">@venda.ValorTotal.ToString("C")</td>
+                            <td>@venda.Situacao</td>
+                            <td class="text-end text-nowrap">@venda.SaldoPendente.ToString("C")</td>
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-primary" href="@($"vendas/{venda.Id}")"
                                    aria-label="@($"Ver detalhes da venda {venda.Id}")">Detalhes</a>
-                                <a class="btn btn-sm btn-outline-secondary" href="@($"vendas/{venda.Id}/editar")"
-                                   aria-label="@($"Editar a venda {venda.Id}")">Editar</a>
+                                @if (venda.Recebimentos.Count == 0)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" href="@($"vendas/{venda.Id}/editar")"
+                                       aria-label="@($"Editar a venda {venda.Id}")">Editar</a>
+                                }
                             </td>
                         </tr>
                     }
@@ -82,6 +89,7 @@ else
         {
             await using var db = await Banco.CreateDbContextAsync();
             vendas = await db.Vendas.AsNoTracking()
+                .Include(venda => venda.Recebimentos)
                 .Include(venda => venda.Cliente)
                 .Include(venda => venda.Produto)
                 .OrderByDescending(venda => venda.DataVenda)

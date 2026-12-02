@@ -1,0 +1,34 @@
+<EditForm Model="Recebimento" OnValidSubmit="EnviarAsync" FormName="recebimento" class="card card-body shadow-sm" novalidate>
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <fieldset disabled="@Ocupado">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label for="recebimento-valor" class="form-label">Valor recebido (R$)</label>
+                <InputNumber id="recebimento-valor" class="form-control" @bind-Value="Recebimento.Valor" step="0.01" />
+                <ValidationMessage For="@(() => Recebimento.Valor)" />
+            </div>
+            <div class="col-md-4">
+                <label for="recebimento-data" class="form-label">Data do recebimento</label>
+                <InputDate id="recebimento-data" class="form-control" @bind-Value="Recebimento.DataRecebimento" />
+                <ValidationMessage For="@(() => Recebimento.DataRecebimento)" />
+            </div>
+            <div class="col-md-4">
+                <label for="recebimento-forma" class="form-label">Forma de pagamento</label>
+                <InputSelect id="recebimento-forma" class="form-select" @bind-Value="Recebimento.FormaPagamento">
+                    <option value="Pix">Pix</option><option value="Dinheiro">Dinheiro</option>
+                    <option value="Debito">Cartão de débito</option><option value="Credito">Cartão de crédito</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => Recebimento.FormaPagamento)" />
+            </div>
+        </div>
+        <button type="submit" class="btn btn-success mt-3">@(Ocupado ? "Registrando…" : "Confirmar recebimento")</button>
+    </fieldset>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired] public Recebimento Recebimento { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<Recebimento> AoSalvar { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    private Task EnviarAsync() => AoSalvar.InvokeAsync(Recebimento);
+}

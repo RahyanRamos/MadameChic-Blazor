@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 
 @inject IDbContextFactory<LojaDbContext> Banco
 @inject ILogger<Home> Logger
@@ -58,7 +58,14 @@
     {
         <p class="text-body-secondary" role="status">Carregando o resumo de vendas…</p>
     }
-    <div><a class="btn btn-primary" href="vendas">Gerenciar vendas</a></div>
+    @if (totalVendas is not null)
+    {
+        <p>Recebido: <strong>@valorRecebido.ToString("C")</strong> · A receber: <strong>@((valorVendido - valorRecebido).ToString("C"))</strong></p>
+    }
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="vendas">Gerenciar vendas</a>
+        <a class="btn btn-outline-success" href="recebimentos">Gerenciar recebimentos</a>
+    </div>
 </section>
 
 @code {
@@ -66,6 +73,7 @@
     private int? totalClientes;
     private int? totalVendas;
     private decimal valorVendido;
+    private decimal valorRecebido;
     private bool falhaAoConsultar;
 
     protected override async Task OnInitializedAsync()
@@ -75,6 +83,7 @@
             await using var db = await Banco.CreateDbContextAsync();
             totalProdutos = await db.Produtos.CountAsync();
             totalClientes = await db.Clientes.CountAsync();
+            valorRecebido = await db.Recebimentos.SumAsync(item => (decimal?)item.Valor) ?? 0;
             totalVendas = await db.Vendas.CountAsync();
             valorVendido = await db.Vendas.SumAsync(venda => venda.Quantidade * venda.ValorUnitario);
         }

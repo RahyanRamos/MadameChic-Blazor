@@ -44,3 +44,60 @@ Mantenha a tabela `__EFMigrationsHistory`. O EF Core consulta esse histórico pa
 - `Venda.cs` guarda a data, a quantidade e o valor unitário. Os campos `ClienteId` e `ProdutoId` ligam cada venda a um cliente e a um produto. No `LojaDbContext`, um cliente tem várias vendas e um produto tem várias vendas. Clientes e produtos que já têm vendas não podem ser excluídos.
 - `VendaFormulario.razor` é usado no cadastro e na edição. A página passa a venda e as listas de clientes e produtos por `[Parameter]`. O formulário avisa a página pelo `EventCallback<Venda>` quando o envio é válido. Ao escolher o produto, o valor unitário recebe o preço dele.
 - Ao registrar uma venda, a quantidade sai do estoque. Ao editar ou excluir, a quantidade anterior volta para o estoque. A venda e o estoque são gravados no mesmo `SaveChanges`. A listagem e os detalhes mostram o nome do cliente e do produto, e não só o Id.
+
+## Vendas parceladas e recebimentos
+
+O módulo **Vendas** registra a operação e movimenta o estoque. O módulo **Recebimentos**, disponível no menu principal, acompanha as parcelas e os pagamentos, com formulário próprio seguindo o padrão dos demais módulos.
+
+### Registrar uma venda parcelada
+
+1. Em **Vendas → Nova venda**, informe o cliente, o produto, a quantidade e o valor.
+2. Em **Condições de recebimento**, defina a quantidade de parcelas (1 a 120), o primeiro vencimento e o intervalo em dias (por exemplo, 15 ou 30).
+3. Confira a prévia e registre a venda. Cada parcela é gerada automaticamente, com número, valor e vencimento. Nenhum pagamento é presumido.
+
+Use uma parcela para um recebimento único. Os intervalos são em dias corridos: 30 dias não significa sempre o mesmo dia do mês. O primeiro vencimento não pode ser anterior à venda. Os centavos restantes são distribuídos nas primeiras parcelas, mantendo a soma exata e cada parcela com pelo menos R$ 0,01. Não há juros automáticos.
+
+Por exemplo: uma venda de R$ 100,00 em três parcelas com intervalo de 15 dias gera R$ 33,34, R$ 33,33 e R$ 33,33; os vencimentos são o primeiro vencimento escolhido, mais 15 dias e mais 30 dias.
+
+### Registrar pagamentos
+
+1. Acesse **Recebimentos** e filtre as parcelas em aberto, vencidas, recebidas ou todas. Os valores do resumo consideram todas as parcelas da venda selecionada, independentemente do filtro de situação.
+2. Abra **Receber** ou **Detalhes** na parcela desejada.
+3. Informe o valor parcial ou total, a data e a forma de pagamento (Pix, dinheiro, débito ou crédito).
+4. Confirme e consulte o histórico. Os saldos da parcela e da venda são atualizados juntos.
+
+O pagamento deve ser positivo, ter até duas casas decimais, não ultrapassar o saldo da parcela e ter data entre a venda e hoje. É possível antecipar parcelas. A situação **Vencida** identifica parcelas em aberto cujo vencimento passou; uma parcela já quitada permanece **Recebida**. O recebimento não movimenta o estoque.
+
+Os detalhes da venda mantêm um resumo e um link para o módulo de recebimentos. Enquanto não houver pagamentos, editar a venda substitui o plano de parcelas; excluir a venda remove as parcelas e devolve o estoque. Vendas com pagamentos não podem ser editadas ou excluídas. A versão da venda impede conflitos entre edição, exclusão e pagamentos simultâneos.
+
+### Atualizar o banco
+
+Pare o aplicativo e execute na pasta do projeto:
+
+```powershell
+dotnet tool restore
+dotnet restore
+dotnet ef database update -- --environment Development
+```
+
+A migration `AdicionarParcelamento` cria a tabela `Parcelas` e os campos do plano na venda. Para cada venda antiga, cria uma parcela única, com o total original e vencimento na data da venda, e vincula os pagamentos existentes a ela, preservando valores e histórico. Vendas antigas sem pagamentos podem ser editadas para definir um novo plano. Vendas já pagas continuam quitadas.
+
+O dump SQL original continua sendo a base inicial: após importá-lo, aplique todas as migrations pendentes. O arquivo `.env` configura a conexão local e é ignorado pelo Git.
+
+### Validação
+
+As verificações de regras financeiras e vencimentos não dependem de banco:
+
+```powershell
+dotnet run --project tests/Recebimentos.Checks/Recebimentos.Checks.csproj
+```
+
+Para testar também as migrations com vendas e pagamentos antigos, a gravação das parcelas, edição, pagamentos concorrentes, exclusão e rollback no MySQL:
+
+```powershell
+dotnet run --project tests/Recebimentos.Checks/Recebimentos.Checks.csproj -- .env
+```
+
+O teste de integração cria um banco aleatório `madamechic_checks_<id>` e o remove ao terminar. A conexão precisa ter permissão para criar e excluir esse banco de testes. O banco configurado no `.env` não é alterado.
+
+Este módulo controla contas a receber e pagamentos registrados; não processa transações bancárias, estornos, renegociação de parcelas já pagas ou cobranças automáticas.
